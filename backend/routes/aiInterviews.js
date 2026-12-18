@@ -22,9 +22,17 @@ async function limited(userId) {
   return record.count > 10;
 }
 
+function aiBaseUrl() {
+  const configured = process.env.AI_SERVICE_URL?.trim();
+  if (!configured && (process.env.RENDER === 'true' || process.env.NODE_ENV === 'production')) {
+    throw new Error('AI_SERVICE_URL is missing');
+  }
+  return (configured || 'http://127.0.0.1:8001').replace(/\/+$/, '');
+}
+
 async function invoke(interview, action, question, execution) {
   if (!process.env.JWT_SECRET) throw new Error('AI service authentication is not configured');
-  const base = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001';
+  const base = aiBaseUrl();
   let response;
   try {
     const serviceToken = crypto.createHmac('sha256', process.env.JWT_SECRET).update('peerprep-ai-service-v1').digest('hex');
@@ -63,15 +71,41 @@ router.post('/resume', express.raw({ type: 'application/pdf', limit: '2mb' }), a
   try {
     if (!Buffer.isBuffer(req.body) || req.body.length < 5 || req.body.subarray(0, 5).toString() !== '%PDF-') return res.status(400).json({ msg: 'Upload a valid PDF resume (maximum 2 MB).' });
     if (await limited(req.user.id)) return res.status(429).json({ msg: 'Too many requests. Please wait a minute.' });
+    let base;
+    try { base = aiBaseUrl(); }
+    catch (err) {
+      console.error('Resume upload:', err.message);
+      return res.status(503).json({ msg: 'Resume processing has not been configured on this server.' });
+    }
     const serviceToken = crypto.createHmac('sha256', process.env.JWT_SECRET).update('peerprep-ai-service-v1').digest('hex');
-    const base = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001';
-    const response = await fetch(`${base}/internal/extract-resume`, { method: 'POST', headers: { 'Content-Type': 'application/pdf', 'x-service-token': serviceToken }, signal: AbortSignal.timeout(30000), body: req.body });
+    // A sleeping Render service can take longer than a normal inference request to start.
+    const response = await fetch(`${base}/internal/extract-resume`, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
+      headers: { 'Content-Type': 'application/pdf', 'x-service-token': serviceToken }, body: req.body,
+    });
+    if (!response.ok) {
+      if (response.status === 400) {
+        const { detail } = await response.json();
+        return res.status(400).json({ msg: typeof detail === 'string' ? detail : 'Check your PDF and try again.' });
+      }
+      console.error('Resume extraction HTTP status:', response.status);
+      const msg = [401, 403].includes(response.status) ? 'The AI service rejected server authentication.'
+        : response.status === 404 ? 'The resume extraction endpoint was not found.'
+        : 'The AI service is temporarily unavailable. Try again in a minute.';
+      return res.status(503).json({ msg });
+    }
     const result = await response.json();
-    if (!response.ok) return res.status(response.status === 400 ? 400 : 503).json({ msg: response.status === 400 ? result.detail : 'Resume processing is unavailable. Try again.' });
     if (typeof result.text !== 'string' || result.text.length < 50 || result.text.length > 12000) return res.status(400).json({ msg: 'Could not read the resume text.' });
     const resume = await ResumeUpload.create({ owner: req.user.id, text: result.text });
     res.status(201).json({ resumeId: resume._id });
-  } catch (err) { console.error('Resume upload:', err.name); res.status(503).json({ msg: 'Resume processing is unavailable. Try again.' }); }
+  } catch (err) {
+    console.error('Resume upload:', err.name, err.cause?.code || err.code || '');
+    const msg = err.name === 'TimeoutError' ? 'Resume processing timed out. Please retry in a minute.'
+      : err.name === 'SyntaxError' ? 'The AI service returned an unexpected response.'
+      : err.name === 'TypeError' ? 'Could not connect to the resume service.'
+      : 'Could not save the processed resume. Please retry.';
+    res.status(503).json({ msg });
+  }
 });
 
 router.post('/', async (req, res) => {

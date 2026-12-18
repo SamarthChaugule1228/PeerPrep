@@ -82,6 +82,11 @@ def authorize(token: str):
         raise HTTPException(status_code=401, detail='Unauthorized')
 
 
+@app.get('/health')
+async def health():
+    return {'status': 'ok'}
+
+
 @app.post('/internal/extract-resume')
 async def extract_resume(request: Request, x_service_token: str = Header(default='')):
     authorize(x_service_token)
