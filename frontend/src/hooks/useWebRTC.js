@@ -16,6 +16,8 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
   const peerRef = useRef(null);
   const localStreamRef = useRef(null);   // MediaStream or null
   const screenTrackRef = useRef(null);
+  const remoteStreamRef = useRef(null);
+  const pendingCandidatesRef = useRef([]);
 
   // Start local media: try video+audio, fallback to audio-only, then none
   const startMedia = useCallback(async () => {
@@ -54,6 +56,8 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
   const createPeer = useCallback((stream) => {
     const peer = new RTCPeerConnection(iceServers);
     peerRef.current = peer;
+    remoteStreamRef.current = null;
+    setRemoteStream(null);
 
     // Add audio / video tracks from stream if present
     if (stream) {
@@ -62,11 +66,13 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
 
     // Ensure we always have a video transceiver (even without camera) for screen share
     if (!stream || !stream.getVideoTracks().length) {
-      peer.addTransceiver('video', { direction: 'sendonly' });
+      peer.addTransceiver('video', { direction: 'sendrecv' });
     }
 
     peer.ontrack = (event) => {
-      setRemoteStream(event.streams[0]);
+      if (!remoteStreamRef.current) remoteStreamRef.current = new MediaStream();
+      if (!remoteStreamRef.current.getTracks().some(track => track.id === event.track.id)) remoteStreamRef.current.addTrack(event.track);
+      setRemoteStream(new MediaStream(remoteStreamRef.current.getTracks()));
     };
 
     peer.onicecandidate = (event) => {
@@ -85,6 +91,7 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
   // Initiate call (only if initiator)
   const initiateCall = useCallback(async () => {
     if (!socketRef.current) return;
+    if (peerRef.current) peerRef.current.close();
     const stream = localStreamRef.current;
     const peer = createPeer(stream);
     const offer = await peer.createOffer();
@@ -97,11 +104,13 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
       peerRef.current.close();
       peerRef.current = null;
     }
+    remoteStreamRef.current = null;
 
     if (screenTrackRef.current) {
       screenTrackRef.current.stop();
       screenTrackRef.current = null;
     }
+    pendingCandidatesRef.current = [];
 
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach(track => track.stop());
@@ -119,8 +128,15 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
 
   // Listen for signalling
   useEffect(() => {
-    if (!socketRef.current) return;
+    if (!socketRef.current || isInitiator === null) return;
     const socket = socketRef.current;
+    let callTimeout;
+    const flushCandidates = async (peer) => {
+      const candidates = pendingCandidatesRef.current.splice(0);
+      for (const candidate of candidates) {
+        try { await peer.addIceCandidate(new RTCIceCandidate(candidate)); } catch (err) { console.error('ICE add error:', err); }
+      }
+    };
 
     const handleOffer = async (offer) => {
       await startMedia(); // ensure media is started (or null)
@@ -128,6 +144,7 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
       if (peerRef.current) peerRef.current.close();
       const peer = createPeer(stream);
       await peer.setRemoteDescription(new RTCSessionDescription(offer));
+      await flushCandidates(peer);
       const answer = await peer.createAnswer();
       await peer.setLocalDescription(answer);
       socket.emit('answer', { sessionId, answer });
@@ -136,29 +153,31 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
     const handleAnswer = async (answer) => {
       if (peerRef.current) {
         await peerRef.current.setRemoteDescription(new RTCSessionDescription(answer));
+        await flushCandidates(peerRef.current);
       }
     };
 
     const handleIceCandidate = async (candidate) => {
-      if (peerRef.current) {
+      if (peerRef.current?.remoteDescription) {
         try {
           await peerRef.current.addIceCandidate(new RTCIceCandidate(candidate));
         } catch (err) {
           console.error('ICE add error:', err);
         }
-      }
+      } else pendingCandidatesRef.current.push(candidate);
     };
 
     socket.on('offer', handleOffer);
     socket.on('answer', handleAnswer);
     socket.on('ice-candidate', handleIceCandidate);
+    const handlePeerJoined = () => { if (isInitiator) { clearTimeout(callTimeout); startMedia().then(initiateCall).catch(console.error); } };
+    socket.on('room-peer-joined', handlePeerJoined);
 
     startMedia();
 
-    let callTimeout;
     if (isInitiator) {
       callTimeout = setTimeout(() => {
-        initiateCall();
+        startMedia().then(initiateCall).catch(console.error);
       }, 2500);
     }
 
@@ -166,6 +185,7 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
       socket.off('offer', handleOffer);
       socket.off('answer', handleAnswer);
       socket.off('ice-candidate', handleIceCandidate);
+      socket.off('room-peer-joined', handlePeerJoined);
       clearTimeout(callTimeout);
       stopAllMedia();
     };
@@ -202,7 +222,7 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
       screenTrackRef.current = screenTrack;
 
       if (peerRef.current) {
-        const sender = peerRef.current.getSenders().find(s => s.track?.kind === 'video');
+        const sender = peerRef.current.getTransceivers().find(t => t.sender.track?.kind === 'video' || t.receiver.track?.kind === 'video')?.sender;
         if (sender) {
           await sender.replaceTrack(screenTrack);
         }
@@ -225,7 +245,7 @@ export const useWebRTC = (socketRef, sessionId, isInitiator) => {
 
     // Restore camera video track (if any), otherwise leave sender without track
     if (peerRef.current) {
-      const sender = peerRef.current.getSenders().find(s => s.track?.kind === 'video');
+      const sender = peerRef.current.getTransceivers().find(t => t.sender.track?.kind === 'video' || t.receiver.track?.kind === 'video')?.sender;
       if (sender) {
         const stream = localStreamRef.current;
         const videoTrack = stream ? stream.getVideoTracks()[0] : null;

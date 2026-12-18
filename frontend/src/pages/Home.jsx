@@ -1,34 +1,31 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Braces, CalendarDays, Check, Code2, MessageCircle, Sparkles, UsersRound, Video } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { HeroSection, FeaturesSection, CTASection } from '../components/Home/HomeSections';
-import FeaturesRulesModal from '../components/FeaturesRulesModal';
 
-const Home = () => {
+const features = [
+  { icon: UsersRound, number: '01', title: 'Practice with people', text: 'Find a peer who shares your goals and make every practice session count.', color: 'lilac' },
+  { icon: Sparkles, number: '02', title: 'Meet your AI interviewer', text: 'Get thoughtful questions shaped around your resume, with hints when you need them.', color: 'peach' },
+  { icon: Code2, number: '03', title: 'Think out loud, together', text: 'Write and run code in a shared workspace while you talk through your approach.', color: 'mint' },
+  { icon: MessageCircle, number: '04', title: 'Turn feedback into progress', text: 'Get a clearer picture of your strengths and what to work on next.', color: 'yellow' },
+];
+
+function WorkspacePreview() {
+  return <div className="workspace-preview" aria-label="Illustration of a PeerPrep interview workspace">
+    <div className="workspace-preview__bar"><div className="window-dots"><i /><i /><i /></div><span>your practice space</span><span className="preview-live"><i /> LIVE SESSION</span></div>
+    <div className="workspace-preview__body"><div className="preview-code"><div className="preview-code__heading"><span><Braces size={15} /> solution.py</span><span>Python <ChevronMark /></span></div><div className="preview-lines"><p><b>01</b><em>def</em> find_confidence():</p><p><b>02</b> &nbsp;&nbsp;practice = <em>True</em></p><p><b>03</b> &nbsp;&nbsp;<em>while</em> practice:</p><p><b>04</b> &nbsp;&nbsp;&nbsp;&nbsp;learn()</p><p><b>05</b> &nbsp;&nbsp;&nbsp;&nbsp;grow()</p><p><b>06</b> &nbsp;&nbsp;&nbsp;&nbsp;<em>return</em> <strong>"ready"</strong></p></div><div className="preview-code__foot"><span><i /> Ready to run</span><span>⌘ Enter</span></div></div><div className="preview-side"><div className="preview-person"><div className="preview-person__avatar">A</div><span><i /> Your practice partner</span><AudioLines size={15} /></div><div className="preview-note"><span className="preview-note__icon"><Sparkles size={15} /></span><p>Good thinking.<br /><strong>Keep going.</strong></p></div></div></div>
+    <div className="workspace-preview__caption"><div className="preview-avatar-stack"><span>A</span><span>J</span><span>S</span></div><p><strong>Better together.</strong><br />A little practice goes a long way.</p><span className="preview-caption-arrow"><ArrowUpRight size={18} /></span></div>
+  </div>;
+}
+function ChevronMark() { return <span aria-hidden="true">⌄</span>; }
+
+export default function Home() {
   const { isAuthenticated } = useAuth();
-  const [showFeaturesModal, setShowFeaturesModal] = React.useState(false);
-
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-950 via-gray-900 to-black text-white overflow-hidden">
-      {/* Navigation Spacer */}
-      <div className="h-20 sm:h-24"></div>
-
-      <main className="relative">
-        {/* Hero Section */}
-        <HeroSection />
-
-        {/* Features Section */}
-        <FeaturesSection />
-
-        {/* CTA Section */}
-        <CTASection />
-      </main>
-
-      {/* Features & Rules Modal */}
-      {showFeaturesModal && (
-        <FeaturesRulesModal onClose={() => setShowFeaturesModal(false)} />
-      )}
-    </div>
-  );
-};
-
-export default Home;
+  const destination = isAuthenticated ? '/find-interview' : '/register';
+  return <div className="landing">
+    <section className="landing-hero"><div className="landing-hero__inner"><div className="landing-copy"><div className="eyebrow"><span className="eyebrow__dot" /> YOUR NEXT CHAPTER STARTS HERE</div><h1>Great interviews<br />start with <span>practice<span className="hero-period">.</span></span></h1><p className="landing-copy__description">The practice space for ambitious people. Meet a peer, sharpen your thinking, and walk into your next interview ready.</p><div className="hero-actions"><Link className="button button--dark button--large" to={destination}>Start practicing <ArrowUpRight size={19} /></Link><a className="button button--plain button--large" href="#how-it-works">See how it works <ArrowDown size={17} /></a></div><div className="hero-proof"><div className="hero-proof__icons"><span><Video size={15} /></span><span><Code2 size={15} /></span><span><Sparkles size={15} /></span></div><p>Real conversations. Real practice.<br /><strong>Built for the moments that matter.</strong></p></div></div><div className="landing-art"><div className="art-orbit art-orbit--one" /><div className="art-orbit art-orbit--two" /><span className="art-spark art-spark--one">✳</span><span className="art-spark art-spark--two">✳</span><WorkspacePreview /></div></div><div className="landing-hero__bottom"><span>YOUR SPACE TO GET BETTER</span><span>SCROLL TO EXPLORE <ArrowDown size={13} /></span></div></section>
+    <section id="features" className="features-section"><div className="section-inner"><div className="section-heading"><div><span className="section-kicker"><span /> MADE FOR YOUR MOMENT</span><h2>Practice that feels<br /><em>like progress.</em></h2></div><p>From the first hello to the final follow-up, everything you need to build confidence is right here.</p></div><div className="feature-grid">{features.map(({ icon: Icon, number, title, text, color }) => <article className={`feature-card feature-card--${color}`} key={number}><div className="feature-card__top"><span className="feature-card__icon"><Icon size={22} /></span><span>{number} / 04</span></div><div><h3>{title}</h3><p>{text}</p></div><ArrowUpRight className="feature-card__arrow" size={18} /></article>)}</div></div></section>
+    <section id="how-it-works" className="how-section"><div className="section-inner"><div className="section-heading"><div><span className="section-kicker"><span /> THE SIMPLE PART</span><h2>Show up.<br /><em>We’ll take it from here.</em></h2></div><p>No complicated prep routine. Just a few intentional steps towards your next opportunity.</p></div><div className="steps-grid">{[{ n: '01', icon: CalendarDays, title: 'Choose your practice', text: 'Set your preferences and find a peer now or schedule a time that works.' }, { n: '02', icon: Video, title: 'Get into the room', text: 'Connect over video, share your thinking, and work through the question.' }, { n: '03', icon: Check, title: 'Take something forward', text: 'Reflect on your feedback and bring what you learned to your next session.' }].map(({ n, icon: Icon, title, text }) => <div className="step" key={n}><div className="step__top"><span>{n}</span><Icon size={21} /></div><h3>{title}</h3><p>{text}</p></div>)}</div></div></section>
+    <section className="landing-cta"><div className="landing-cta__inner"><div><span className="section-kicker section-kicker--light"><span /> YOUR NEXT STEP</span><h2>Ready when<br /><em>you are.</em></h2><p>Every great interview starts somewhere. Start here.</p></div><Link to={destination} className="button button--light button--large">Let’s practice <ArrowRight size={19} /></Link><span className="cta-star">✳</span></div></section>
+  </div>;
+}

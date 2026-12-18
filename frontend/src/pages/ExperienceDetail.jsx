@@ -1,3 +1,4 @@
+import PracticeBanner from '../components/PracticeBanner';
 import React, { useState, useEffect } from 'react';             // ← added React, useState, useEffect
 import { useParams, Link } from 'react-router-dom';              // ← added useParams
 import api from '../services/api';                               // ← added api
@@ -63,13 +64,18 @@ const ExperienceDetail = () => {
   const htmlContent = renderContent(experience.content);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors">
+    <div className="product-page community-page min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors">
       <main className="max-w-4xl mx-auto px-4 py-10">
         <Link to="/experiences" className="text-indigo-600 dark:text-indigo-400 hover:underline mb-4 inline-block">
           ← Back to Experiences
         </Link>
 
-        <div className="bg-white dark:bg-gray-900 rounded-2xl shadow p-6 md:p-8 border border-gray-100 dark:border-gray-800 transition-colors">
+        <PracticeBanner library>
+          <p className="page-kicker">INTERVIEW EXPERIENCE</p>
+          <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">{experience.role} at {experience.company}</h1>
+          {experience.location && <p className="mt-3 text-slate-600 dark:text-slate-300">{experience.location}</p>}
+        </PracticeBanner>
+        <div className="story-body mt-6 break-words border border-slate-200 dark:border-slate-800">
           {/* Author */}
           <div className="mb-6">
             <h3 className="text-xl font-bold text-gray-800 dark:text-white">
@@ -82,22 +88,6 @@ const ExperienceDetail = () => {
                 {experience.user.branch && ` • ${experience.user.branch}`}
                 {experience.user.graduationYear && ` • Batch ${experience.user.graduationYear}`}
               </p>
-            )}
-          </div>
-
-          {/* Company & Role */}
-          <div className="flex flex-wrap items-center gap-3 mb-4">
-            <span className="text-2xl">🏢</span>
-            <span className="font-semibold text-lg text-gray-800 dark:text-white">
-              {experience.company}
-            </span>
-            <span className="text-gray-400 dark:text-gray-500">•</span>
-            <span className="text-gray-700 dark:text-gray-300">💼 {experience.role}</span>
-            {experience.location && (
-              <>
-                <span className="text-gray-400 dark:text-gray-500">•</span>
-                <span className="text-gray-500 dark:text-gray-400">📍 {experience.location}</span>
-              </>
             )}
           </div>
 
@@ -122,14 +112,14 @@ const ExperienceDetail = () => {
             )}
             {experience.mode && (
               <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400">
-                🎯 {experience.mode}
+                {experience.mode}
               </span>
             )}
             <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-              📅 {new Date(experience.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })}
+              {new Date(experience.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })}
             </span>
             <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-              📖 {experience.reads || 0} Reads
+              {experience.reads || 0} Reads
             </span>
             <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
               ▲ {experience.upvotes?.length || 0}

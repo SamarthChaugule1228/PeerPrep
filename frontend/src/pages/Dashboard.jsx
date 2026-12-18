@@ -1,9 +1,10 @@
+import PracticeBanner from '../components/PracticeBanner';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import ScheduleInterviewModal from '../components/ScheduleInterviewModal';
-import { Calendar, CheckCircle, ChevronRight, Clock, Play } from 'lucide-react';
+import { Calendar, CheckCircle, ChevronRight, Clock, Play, AudioLines, ArrowUpRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const Dashboard = () => {
@@ -21,11 +22,6 @@ const Dashboard = () => {
     if (!user) return;
     fetchDashboardData();
 
-    const hasSeenLinkedInPrompt = sessionStorage.getItem('peerprep-linkedin-prompt-seen');
-    if (!hasSeenLinkedInPrompt) {
-      setShowLinkedInPrompt(true);
-      sessionStorage.setItem('peerprep-linkedin-prompt-seen', 'true');
-    }
   }, [user]);
 
   const fetchDashboardData = async () => {
@@ -107,22 +103,19 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(99,102,241,0.18),_transparent_18%),linear-gradient(180deg,_#020d1e_0%,_#071827_100%)] pt-20 text-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="mb-8"
-        >
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white">
-            Welcome back, {user?.name?.split(' ')[0]} 👋
-          </h1>
-          <p className="mt-4 text-xl text-slate-300">Let's keep improving together.</p>
-        </motion.div>
-
+    <div className="product-page min-h-screen text-slate-900 dark:text-slate-100">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+        <PracticeBanner>
+          <p className="text-xs font-bold uppercase tracking-[.22em] text-indigo-600 dark:text-indigo-300">Practice overview</p>
+          <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">Welcome back, {user?.name?.split(' ')[0]}.</h1>
+          <p className="mt-3 text-slate-600 dark:text-slate-300">Choose a practice session or catch up on your feedback.</p>
+          <div className="mt-5 flex flex-wrap items-center gap-5 text-sm font-semibold">
+            <button onClick={() => navigate('/feedback')} className="rounded-xl bg-indigo-600 px-5 py-3 text-white shadow-md hover:bg-indigo-700">View feedback</button>
+            <button onClick={() => setShowLinkedInPrompt(true)} className="text-indigo-700 hover:underline dark:text-indigo-300">Community updates ↗</button>
+          </div>
+        </PracticeBanner>
         {error && (
-          <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
@@ -131,41 +124,40 @@ const Dashboard = () => {
           initial="hidden"
           animate="visible"
           variants={{ hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.08 } } }}
-          className="space-y-6"
+          className="mt-6 space-y-6"
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-3">
             {[
-              { label: 'Upcoming', value: stats.upcoming, subtitle: 'Interviews', icon: Calendar, color: 'from-purple-500/20 to-purple-600/10 border-purple-500/30' },
-              { label: 'Waiting', value: stats.waiting, subtitle: 'Match', icon: Clock, color: 'from-indigo-500/20 to-indigo-600/10 border-indigo-500/30' },
-              { label: 'Completed', value: stats.completed, subtitle: 'Interviews', icon: CheckCircle, color: 'from-green-500/20 to-green-600/10 border-green-500/30' },
-            ].map((stat) => {
-              const Icon = stat.icon;
-              return (
-                <motion.div
-                  key={stat.label}
-                  variants={itemVariants}
-                  className={`rounded-2xl border bg-gradient-to-br ${stat.color} p-6 backdrop-blur-lg`}
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-slate-200">{stat.label}</p>
-                      <p className="mt-3 text-4xl font-bold text-white">{stat.value}</p>
-                      <p className="mt-2 text-sm text-slate-300">{stat.subtitle}</p>
-                    </div>
-                    <Icon size={32} className="text-slate-200 opacity-80" />
-                  </div>
-                </motion.div>
-              );
-            })}
+              ['Upcoming interviews', stats.upcoming, Calendar, 'bg-indigo-100 text-indigo-700'],
+              ['Awaiting a match', stats.waiting, Clock, 'bg-amber-100 text-amber-800'],
+              ['Reviews received', stats.completed, CheckCircle, 'bg-emerald-100 text-emerald-800'],
+            ].map(([label, value, Icon, tone]) => (
+              <motion.div variants={itemVariants} key={label} className="flex items-center gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <Icon className={`h-12 w-12 rounded-2xl p-3 ${tone}`}/>
+                <div><p className="text-sm text-slate-600 dark:text-slate-300">{label}</p><strong className="text-3xl font-semibold tabular-nums">{isLoading ? '…' : value}</strong></div>
+              </motion.div>
+            ))}
           </div>
-
+          <div className="grid gap-4 md:grid-cols-3">
+            {[
+              ['AI interviewer', 'Solve a coding problem and talk through your approach.', AudioLines, () => navigate('/ai-interview')],
+              ['Live interview', 'Join as a candidate or lead the interview.', Play, () => navigate('/find-interview')],
+              ['Schedule an interview', 'Choose a time for a live session.', Calendar, () => setShowScheduleModal(true)],
+            ].map(([title, description, Icon, action], index) => (
+              <button key={title} onClick={action} className={`group flex flex-col rounded-3xl border p-6 text-left shadow-sm transition hover:border-indigo-400 hover:shadow-lg motion-safe:hover:-translate-y-1 ${index === 0 ? 'border-indigo-500 bg-gradient-to-br from-indigo-600 to-violet-700 text-white' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
+                <span className="mb-6 flex w-full justify-between"><Icon size={26}/><ArrowUpRight className="opacity-60 group-hover:opacity-100"/></span>
+                <strong className="text-lg font-semibold tracking-tight">{title}</strong>
+                <span className="mt-2 text-sm leading-6 opacity-80">{description}</span>
+              </button>
+            ))}
+          </div>
           <motion.div
             variants={itemVariants}
-            className="rounded-2xl border border-slate-700/80 bg-slate-900/50 p-6 backdrop-blur-lg"
+            className="rounded-[28px] border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="mb-6 flex items-center justify-between gap-4">
-              <h2 className="text-2xl font-bold text-white">Upcoming Interviews</h2>
-              <button className="inline-flex items-center gap-2 text-sm font-medium text-purple-300 hover:text-purple-200">
+              <h2 className="text-2xl font-semibold">Upcoming Interviews</h2>
+              <button onClick={() => navigate('/scheduled-interviews')} className="inline-flex items-center gap-2 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-300">
                 View All <ChevronRight size={16} />
               </button>
             </div>
@@ -173,24 +165,24 @@ const Dashboard = () => {
             {isLoading ? (
               <div className="py-8 text-center text-slate-400">Loading interviews…</div>
             ) : upcomingInterviews.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-600 bg-slate-800/40 p-8 text-center text-slate-300">
-                No upcoming interviews yet.
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 p-8 text-center text-slate-600 dark:text-slate-300">
+                No upcoming interviews yet. <button onClick={() => setShowScheduleModal(true)} className="font-semibold text-indigo-600 dark:text-indigo-300">Schedule one</button>
               </div>
             ) : (
               <div className="space-y-4">
                 {upcomingInterviews.map((interview) => (
                   <div
                     key={interview._id || interview.id}
-                    className="flex flex-col gap-4 rounded-2xl border border-slate-700 bg-slate-800/80 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex flex-1 items-center gap-4">
-                      <span className="inline-flex rounded-full bg-purple-500/20 px-3 py-1 text-xs font-semibold text-purple-200">
+                      <span className="inline-flex rounded-full bg-purple-500/20 px-3 py-1 text-xs font-semibold text-purple-700 dark:text-purple-200">
                         {interview.type === 'scheduled' ? 'Scheduled' : 'Instant'}
                       </span>
                       <div>
-                        <h3 className="text-xl font-semibold text-white">{interview.interviewType || 'Interview'}</h3>
-                        <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-slate-300">
-                          <span>👤 {interview.rolePreference || 'Candidate'}</span>
+                        <h3 className="text-xl font-semibold">{interview.interviewType || 'Interview'}</h3>
+                        <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+                          <span>{interview.rolePreference || 'Candidate'}</span>
                           <span>{new Date(interview.scheduledStartTime || interview.createdAt).toLocaleString()}</span>
                         </div>
                       </div>
@@ -198,7 +190,7 @@ const Dashboard = () => {
 
                     <button
                       onClick={() => handleJoinInterview(interview)}
-                      className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white hover:opacity-95"
+                      className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-3 text-sm font-semibold hover:opacity-95"
                     >
                       {interview.sessionId ? 'Join Now' : 'View'} →
                     </button>
@@ -208,36 +200,7 @@ const Dashboard = () => {
             )}
           </motion.div>
 
-          <motion.div
-            variants={itemVariants}
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-          >
-            <button
-              onClick={() => navigate('/find-interview')}
-              className="rounded-2xl border border-slate-700 bg-slate-900/50 p-4 text-left transition hover:border-purple-500/50"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-xl font-semibold text-white">Practice Interview</h3>
-                  <p className="mt-2 text-sm text-slate-300">Find a peer for instant matching and practice.</p>
-                </div>
-                <Play className="text-purple-300" size={24} />
-              </div>
-            </button>
 
-            <button
-              onClick={() => setShowScheduleModal(true)}
-              className="rounded-2xl border border-slate-700 bg-slate-900/50 p-4 text-left transition hover:border-purple-500/50"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-xl font-semibold text-white">Schedule Interview</h3>
-                  <p className="mt-2 text-sm text-slate-300">Book an interview at a preferred time.</p>
-                </div>
-                <Calendar className="text-purple-300" size={24} />
-              </div>
-            </button>
-          </motion.div>
         </motion.div>
       </div>
 
@@ -284,6 +247,7 @@ const Dashboard = () => {
 
       {showScheduleModal && (
         <ScheduleInterviewModal
+          serverError={error}
           onSchedule={handleScheduleInterview}
           onClose={() => setShowScheduleModal(false)}
         />

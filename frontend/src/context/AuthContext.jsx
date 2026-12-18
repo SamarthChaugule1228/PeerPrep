@@ -38,8 +38,8 @@ export const AuthProvider = ({ children }) => {
     await loadUser();
   };
 
-  const register = async (name, email, password) => {
-    const res = await api.post('/auth/register', { name, email, password });
+  const register = async (name, email, password, details = {}) => {
+    const res = await api.post('/auth/register', { ...details, name, email, password });
     localStorage.setItem('token', res.data.token);
     api.defaults.headers.common['x-auth-token'] = res.data.token;
     await loadUser();
@@ -58,9 +58,21 @@ export const AuthProvider = ({ children }) => {
     return updatedPrefs;
   };
 
+  const updateProfile = async (profile) => {
+    const res = await api.put('/auth/profile', profile);
+    setUser(res.data);
+    return res.data;
+  };
+
+  const updateInterviewerProfile = async (profile) => {
+    const res = await api.put('/auth/interviewer-profile', profile);
+    setUser(res.data);
+    return res.data;
+  };
+
   return (
     <AuthContext.Provider
-      value={{ user, loading, isAuthenticated, login, register, logout, updatePreferences }}
+      value={{ user, loading, isAuthenticated, login, register, logout, updatePreferences, updateProfile, updateInterviewerProfile }}
     >
       {children}
     </AuthContext.Provider>

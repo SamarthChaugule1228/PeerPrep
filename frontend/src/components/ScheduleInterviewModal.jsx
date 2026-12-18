@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
 
-const ScheduleInterviewModal = ({ onSchedule, onClose }) => {
+const toLocalDate = (date) => {
+  const value = new Date(date);
+  const offset = value.getTimezoneOffset() * 60 * 1000;
+  return new Date(value.getTime() - offset).toISOString().split('T')[0];
+};
+
+const toLocalTime = (date) => new Date(date).toTimeString().slice(0, 5);
+
+const ScheduleInterviewModal = ({ onSchedule, onClose, initialInterview = null, serverError = '' }) => {
   // Get current time + 10 minutes for default start time
   const getCurrentDefaultTime = () => {
     const currentTime = new Date();
@@ -18,8 +26,12 @@ const ScheduleInterviewModal = ({ onSchedule, onClose }) => {
 
   const defaultStartTime = getCurrentDefaultTime();
 
-  const [formData, setFormData] = useState({
-    scheduledDate: new Date().toISOString().split('T')[0],
+  const [formData, setFormData] = useState(() => initialInterview ? {
+    scheduledDate: toLocalDate(initialInterview.scheduledStartTime),
+    startTime: toLocalTime(initialInterview.scheduledStartTime),
+    endTime: toLocalTime(initialInterview.scheduledEndTime),
+  } : {
+    scheduledDate: toLocalDate(new Date()),
     startTime: defaultStartTime,
     endTime: getDefaultEndTime(defaultStartTime),
   });
@@ -86,20 +98,22 @@ const ScheduleInterviewModal = ({ onSchedule, onClose }) => {
   };
 
   // Get minimum date (today)
-  const today = new Date();
-  const minDate = today.toISOString().split('T')[0];
+  const minDate = toLocalDate(new Date());
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Schedule Interview</h2>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{initialInterview ? 'Reschedule Interview' : 'Schedule Interview'}</h2>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-            Schedule an interview today or later. We'll search for an interviewer and match you with a peer if needed.
+            {initialInterview
+              ? 'Choose a new time. We will continue searching for a compatible match.'
+              : 'Schedule an interview today or later. We will look for a compatible candidate or interviewer.'}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {serverError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{serverError}</p>}
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
               Interview Date
@@ -175,16 +189,16 @@ const ScheduleInterviewModal = ({ onSchedule, onClose }) => {
               type="submit"
               className="flex-1 rounded-2xl bg-blue-600 px-4 py-3 font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700"
             >
-              Schedule
+              {initialInterview ? 'Save new time' : 'Schedule'}
             </button>
           </div>
 
           <div className="mt-4 rounded-2xl bg-blue-50 p-3 text-sm text-blue-700 dark:bg-blue-950/30 dark:text-blue-300">
             <p className="font-semibold">📝 How it works:</p>
             <ul className="mt-2 space-y-1 text-xs">
-              <li>• We'll search for an interviewer from now until 120 minutes before your scheduled time</li>
-              <li>• If an interviewer is found, you'll be matched</li>
-              <li>• If no interviewer is available, we'll match you with a candidate at the 120-minute mark</li>
+              <li>• Candidates are matched with interviewers for the same time and preferences.</li>
+              <li>• Interviewers need to complete their professional profile.</li>
+              <li>• Your request stays waiting if no compatible match is available.</li>
             </ul>
           </div>
         </form>

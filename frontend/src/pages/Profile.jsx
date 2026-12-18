@@ -1,84 +1,62 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { BriefcaseBusiness, GraduationCap, Moon, SlidersHorizontal, Sun, UserRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import ASSETS from '../config/assets';
+import { useTheme } from '../context/ThemeContext';
+import PracticeBanner from '../components/PracticeBanner';
 import ProfileForm from '../components/ProfileForm';
+import InterviewerProfileForm from '../components/InterviewerProfileForm';
 
-const Profile = () => {
+const card = 'rounded-[28px] border border-slate-200 bg-white p-5 sm:p-7 dark:border-slate-800 dark:bg-slate-900';
+const action = 'inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700';
+
+export default function Profile({ settings = false }) {
   const { user } = useAuth();
-  const [showEdit, setShowEdit] = useState(false);
+  const { darkMode, toggleTheme } = useTheme();
+  const { hash } = useLocation();
 
-  const avatarUrl = (user?.name?.charCodeAt(0) || 0) % 2 === 0
-    ? ASSETS.avatars.femalePlaceholder1
-    : ASSETS.avatars.malePlaceholder1;
-
-  const profileItems = [
-    { label: 'College', value: user?.college || 'Not set', accent: 'from-indigo-500 to-violet-500' },
-    { label: 'Degree', value: user?.degree || 'Not set', accent: 'from-emerald-500 to-teal-500' },
-    { label: 'Branch', value: user?.branch || 'Not set', accent: 'from-amber-500 to-orange-500' },
-    { label: 'Year', value: user?.year || 'Not set', accent: 'from-sky-500 to-cyan-500' },
-    { label: 'Graduation', value: user?.graduationYear || 'Not set', accent: 'from-rose-500 to-pink-500' },
-  ];
-
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-slate-950 dark:text-slate-100">
-      <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(99,102,241,0.18),_transparent_28%),linear-gradient(135deg,_#f8fafc_0%,_#eef2ff_100%)] dark:bg-[radial-gradient(circle_at_top_left,_rgba(99,102,241,0.2),_transparent_28%),linear-gradient(135deg,_#020617_0%,_#0f172a_100%)]">
-        <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-          <section className="relative overflow-hidden rounded-[32px] border border-slate-200/80 bg-white/80 p-6 shadow-xl shadow-indigo-100/60 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-none">
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/10 via-violet-500/5 to-sky-500/10" />
-            <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-indigo-400/50 bg-gradient-to-br from-indigo-600 to-violet-500 shadow-lg shadow-indigo-500/30">
-                  <img src={avatarUrl} alt="Profile avatar" className="h-full w-full object-cover" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold uppercase tracking-[0.24em] text-indigo-600 dark:text-indigo-400">Profile</p>
-                  <h1 className="mt-2 text-3xl font-semibold text-slate-900 dark:text-white sm:text-4xl">{user?.name || 'Your profile'}</h1>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 sm:text-base">
-                    Keep your academic and career details updated so your mock interviews feel more personal.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setShowEdit((prev) => !prev)}
-                className="rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:opacity-95"
-              >
-                {showEdit ? 'Cancel edit' : 'Edit profile'}
-              </button>
-            </div>
-          </section>
-
-          <section className="rounded-[30px] border border-slate-200/80 bg-white/90 p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Profile overview</h2>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">A quick snapshot of the details you share for interviews.</p>
-              </div>
-              <div className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300">
-                {user?.email || 'Active'}
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {profileItems.map((item) => (
-                <div key={item.label} className="rounded-[22px] border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:from-slate-800/80 dark:to-slate-900/90">
-                  <div className={`mb-3 h-2 w-16 rounded-full bg-gradient-to-r ${item.accent}`} />
-                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{item.label}</p>
-                  <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{item.value}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {showEdit && (
-            <div className="transition-all duration-300">
-              <ProfileForm />
-            </div>
-          )}
-        </main>
+  const professional = user.interviewerProfile;
+  const ready = professional?.company && professional.designation && professional.yearsExperience != null;
+  const education = [['College', user.college], ['Degree', user.degree], ['Branch', user.branch], ['Year', user.year], ['Graduation', user.graduationYear]];
+  const prefs = user.preferences || {};
+  return <div className="product-page min-h-screen text-slate-900 dark:text-white">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
+      <PracticeBanner icon={settings ? SlidersHorizontal : UserRound}>
+        <p className="page-kicker">{settings ? 'PREFERENCES' : 'MY PROFILE'}</p>
+        <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">{settings ? 'Settings' : user.name}</h1>
+        <p className="mt-2 break-all text-sm text-slate-600 dark:text-slate-300">{user.email}</p>
+        <div className="mt-5 flex flex-wrap items-center gap-4">
+          <Link className={action} to={settings ? '/profile' : '/find-interview'}>{settings ? 'View profile' : 'Start practice'}</Link>
+          <Link className="text-sm font-semibold text-indigo-700 dark:text-indigo-300" to={settings ? '/find-interview' : '/settings'}>{settings ? 'Edit practice preferences' : 'Settings'}</Link>
+        </div>
+      </PracticeBanner>
+      <div className="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
+        {settings ? <section className={card}>
+          <h2 className="text-xl font-semibold">Appearance</h2>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Your theme is saved on this device.</p>
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            {[false,true].map(dark => <button key={String(dark)} aria-pressed={darkMode === dark} onClick={() => darkMode !== dark && toggleTheme()}
+              className={`rounded-2xl border p-4 text-left text-sm font-semibold aria-pressed:ring-2 aria-pressed:ring-indigo-500 ${dark ? 'border-slate-700 bg-slate-950 text-white' : 'border-slate-200 bg-slate-50 text-slate-900'}`}>
+              {dark ? <Moon/> : <Sun/>}<span className="mt-5 block">{dark ? 'Dark' : 'Light'}</span>
+            </button>)}
+          </div>
+          <p className="mt-6 text-sm">Press Ctrl or Command + K to search pages.</p>
+        </section> : <section className={card}>
+          <h2 className="flex items-center gap-3 text-xl font-semibold"><GraduationCap className="text-indigo-500"/> Education</h2>
+          <dl className="my-4 divide-y divide-slate-100 dark:divide-slate-800">{education.map(([name,value]) =>
+            <div key={name} className="flex justify-between gap-4 py-3 text-sm"><dt className="text-slate-500 dark:text-slate-400">{name}</dt><dd className="min-w-0 break-words text-right font-medium">{value || 'Not added'}</dd></div>)}</dl>
+          <Link to={hash === '#education' ? '/profile' : '#education'} className="font-semibold text-indigo-600 dark:text-indigo-300">{hash === '#education' ? 'Close editor' : 'Edit education'}</Link>
+        </section>}
+        <section className={card}>
+          <h2 className="flex items-center gap-3 text-xl font-semibold"><BriefcaseBusiness className="text-indigo-500"/> Interview roles</h2>
+          <p className="mt-4 text-sm leading-6">{ready ? `${professional.designation} at ${professional.company} · ${professional.yearsExperience} years of experience` : 'You can practice as a candidate. Add your professional details to conduct interviews too.'}</p>
+          <Link className="mt-3 inline-block text-sm font-semibold text-indigo-600 dark:text-indigo-300" to="/profile#professional">{ready ? 'Edit interviewer details' : 'Add interviewer details'}</Link>
+          <p className="page-kicker mt-6">PRACTICE DEFAULTS</p>
+          <div className="mt-3 flex flex-wrap gap-2">{[prefs.rolePreference, prefs.interviewType, prefs.preferredLanguage, prefs.difficulty, prefs.identityPreference].filter(Boolean).map(item => <span key={item} className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium capitalize text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">{item}</span>)}</div>
+        </section>
       </div>
+      {!settings && hash === '#education' && <section id="education"><ProfileForm/></section>}
+      {!settings && <div id="professional"><InterviewerProfileForm/></div>}
     </div>
-  );
-};
-
-export default Profile;
+  </div>;
+}

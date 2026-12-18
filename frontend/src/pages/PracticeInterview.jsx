@@ -1,3 +1,5 @@
+import PracticeBanner from '../components/PracticeBanner';
+import { UsersRound } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
@@ -56,6 +58,11 @@ const PracticeInterview = () => {
 
     socketRef.current.on('connect', () => {
       console.log('Socket connected');
+    });
+
+    socketRef.current.on('error', (data) => {
+      setIsSearching(false); setMatchModalOpen(false); setMatchTransition(false);
+      setError(data?.msg || 'Unable to start matching.');
     });
 
     socketRef.current.on('matched', (data) => {
@@ -138,6 +145,8 @@ const PracticeInterview = () => {
   };
 
   const handleInstantInterview = () => {
+    const p = user?.interviewerProfile;
+    if (prefs.rolePreference === 'interviewer' && (!p?.company?.trim() || !p?.designation?.trim() || typeof p?.yearsExperience !== 'number')) { setError('Add your company, designation and years of experience in your profile before interviewing.'); return; }
     if (!socketRef.current?.connected) {
       setError('Connection lost. Please refresh the page and try again.');
       return;
@@ -459,7 +468,7 @@ const PracticeInterview = () => {
           </div>
 
           <p className="mt-5 text-center text-base text-slate-200">
-            We couldn't find an interviewer for your session, so we've matched you with another candidate.
+            Your interview is ready. Join the room to begin.
           </p>
 
           <div className="mt-6 flex justify-center">
@@ -519,22 +528,16 @@ const PracticeInterview = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(99,102,241,0.18),_transparent_18%),linear-gradient(180deg,_#020d1e_0%,_#071827_100%)] px-4 pb-12 pt-24 text-white sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-6xl rounded-[28px] border border-slate-700/80 bg-slate-900/60 p-6 shadow-2xl shadow-indigo-950/20 backdrop-blur-lg sm:p-8">
-        <div className="mb-8 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-purple-300">Practice Interview</p>
-            <h1 className="mt-2 text-3xl font-black text-white sm:text-4xl">Find your next mock interview partner</h1>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard')}
-            className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
-          >
-            Back to dashboard
-          </button>
-        </div>
-
+    <div className="practice-page min-h-screen bg-[radial-gradient(circle_at_top,_rgba(99,102,241,0.18),_transparent_18%),linear-gradient(180deg,_#020d1e_0%,_#071827_100%)] px-4 pb-12 pt-10 text-white sm:px-6 lg:px-8">
+      <div className="mx-auto mb-6 max-w-6xl">
+        <PracticeBanner icon={UsersRound}>
+          <p className="page-kicker">LIVE PRACTICE</p>
+          <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">Find an interview partner</h1>
+          <p className="mt-3 text-slate-600 dark:text-slate-300">Choose your role, topic and language. Match now or schedule a time that works for you.</p>
+          <button onClick={() => navigate('/dashboard')} className="mt-5 text-sm font-semibold text-indigo-700 dark:text-indigo-300">Back to overview</button>
+        </PracticeBanner>
+      </div>
+      <div className="practice-config mx-auto max-w-6xl rounded-[28px] border shadow-sm">
         {error && (
           <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
             {error}
@@ -549,7 +552,7 @@ const PracticeInterview = () => {
 
         <div className="grid gap-6 xl:grid-cols-1">
           <div className="rounded-[28px] border border-slate-700 bg-slate-950/45 p-5">
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-1">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-300">Interview type</label>
                 <select
@@ -606,7 +609,8 @@ const PracticeInterview = () => {
 
             <div className="mt-5">
               <label className="mb-2 block text-sm font-medium text-slate-300">Join as</label>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              {prefs.rolePreference === 'interviewer' && <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">Interviewers need professional details. <button type="button" onClick={() => navigate('/profile#professional')} className="font-semibold text-indigo-600 underline dark:text-indigo-300">Edit interviewer profile</button></p>}
+              <div className="grid gap-3 sm:grid-cols-2">
                 {[
                   { value: 'candidate', label: 'As a Candidate', icon: '🧑‍💻' },
                   { value: 'interviewer', label: 'As an Interviewer', icon: '🧑‍🏫' },
@@ -675,7 +679,7 @@ const PracticeInterview = () => {
                   onClick={handleInstantInterview}
                   className="w-full rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 font-semibold text-white shadow-lg shadow-purple-500/20 transition hover:opacity-95"
                 >
-                  Find peer
+                  Find a match
                 </button>
               ) : (
                 <button
@@ -712,6 +716,7 @@ const PracticeInterview = () => {
 
       {showScheduleModal && (
         <ScheduleInterviewModal
+          serverError={error}
           onSchedule={handleScheduleInterview}
           onClose={() => setShowScheduleModal(false)}
         />

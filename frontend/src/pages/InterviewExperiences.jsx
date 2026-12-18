@@ -1,8 +1,20 @@
+import PracticeBanner from '../components/PracticeBanner';
+import { MapPin, PenLine, ArrowUp, BookOpen } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import RichTextEditor from '../components/RichTextEditor';
+import RichTextEditor, { hasExperience } from '../components/RichTextEditor';
+
+function storyPreview(value) {
+  let doc = value;
+  if (typeof value === 'string') {
+    try { doc = JSON.parse(value); } catch { return value.slice(0, 320); }
+  }
+  const read = node => typeof node?.text === 'string' ? node.text :
+    Array.isArray(node?.content) ? node.content.map(read).join(' ') : '';
+  return read(doc).trim().slice(0, 320);
+}
 
 const interviewTypes = ['', 'DSA', 'HR', 'CS Fundamentals', 'System Design', 'Resume Discussion'];
 const difficulties = ['', 'Beginner', 'Intermediate', 'Advanced'];
@@ -104,6 +116,10 @@ const InterviewExperiences = () => {
       alert('Please log in to share your experience');
       return;
     }
+    if (!hasExperience(formData.content)) {
+      alert('Write about your experience before sharing. The template headings alone are not enough.');
+      return;
+    }
     setSubmitting(true);
     try {
       await api.post('/experiences', formData);
@@ -130,17 +146,17 @@ const InterviewExperiences = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors">
-      <main className="max-w-4xl mx-auto px-4 pb-10 pt-28 sm:pt-32">
-        <div className="flex items-center justify-between mb-8 gap-3">
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-white">Interview Experiences</h1>
-          <button
-            onClick={handleShareExperience}
-            className="bg-indigo-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-indigo-700 transition whitespace-nowrap"
-          >
-            + Share Experience
+    <div className="product-page community-page min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors">
+      <main className="max-w-6xl mx-auto px-4 py-10 sm:px-6 lg:px-8">
+        <PracticeBanner library>
+          <p className="text-xs font-bold uppercase tracking-[.22em] text-indigo-600 dark:text-indigo-300">Community library</p>
+          <h1 className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white sm:text-4xl">Interview experiences</h1>
+          <p className="mt-3 leading-6 text-slate-600 dark:text-slate-300">Explore the questions candidates faced, how they prepared and what they would do differently.</p>
+          <button onClick={handleShareExperience} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-md hover:bg-indigo-700">
+            <PenLine size={16}/> Share experience
           </button>
-        </div>
+        </PracticeBanner>
+
 
         {message && (
           <div className="mb-6 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-4 py-3 rounded-lg">
@@ -149,40 +165,40 @@ const InterviewExperiences = () => {
         )}
 
         {/* Filters */}
-        <div className="bg-white dark:bg-gray-900 rounded-xl shadow p-4 mb-8 border border-gray-100 dark:border-gray-800 transition-colors">
-          <div className="flex flex-wrap gap-4 items-end">
+        <div className="mt-6 bg-white dark:bg-slate-900 rounded-xl shadow p-5 mb-6 border border-gray-100 dark:border-gray-800 transition-colors">
+          <div className="grid gap-4 items-end sm:grid-cols-2 lg:grid-cols-5">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Company</label>
-              <select value={filters.company} onChange={(e) => setFilters({ ...filters, company: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
+              <label htmlFor="library-company" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Company</label>
+              <select id="library-company" value={filters.company} onChange={(e) => setFilters({ ...filters, company: e.target.value })} className="w-full px-3 py-3 border border-slate-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
                 <option value="">All Companies</option>
                 {companies.filter(Boolean).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">College</label>
-              <select value={filters.college} onChange={(e) => setFilters({ ...filters, college: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
+              <label htmlFor="library-college" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">College</label>
+              <select id="library-college" value={filters.college} onChange={(e) => setFilters({ ...filters, college: e.target.value })} className="w-full px-3 py-3 border border-slate-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
                 {popularColleges.map((c) => (
                   <option key={c} value={c}>{c || 'All Colleges'}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Interview Type</label>
-              <select value={filters.interviewType} onChange={(e) => setFilters({ ...filters, interviewType: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
+              <label htmlFor="library-interviewType" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Interview Type</label>
+              <select id="library-interviewType" value={filters.interviewType} onChange={(e) => setFilters({ ...filters, interviewType: e.target.value })} className="w-full px-3 py-3 border border-slate-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
                 <option value="">All Types</option>
                 {interviewTypes.filter(Boolean).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Difficulty</label>
-              <select value={filters.difficulty} onChange={(e) => setFilters({ ...filters, difficulty: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
+              <label htmlFor="library-difficulty" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Difficulty</label>
+              <select id="library-difficulty" value={filters.difficulty} onChange={(e) => setFilters({ ...filters, difficulty: e.target.value })} className="w-full px-3 py-3 border border-slate-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
                 <option value="">All Difficulties</option>
                 {difficulties.filter(Boolean).map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Sort By</label>
-              <select value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
+              <label htmlFor="library-sort" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Sort By</label>
+              <select id="library-sort" value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })} className="w-full px-3 py-3 border border-slate-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm">
                 {sortOptions.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
               </select>
             </div>
@@ -190,20 +206,24 @@ const InterviewExperiences = () => {
         </div>
 
         {/* Experience Cards */}
+        <div className="mb-5 flex items-center justify-between text-slate-900 dark:text-white">
+          <h2 className="flex items-center gap-2 text-lg font-semibold"><BookOpen size={19}/> Stories {!loading && <span className="text-sm text-slate-500">({experiences.length})</span>}</h2>
+          <button onClick={() => setFilters({company:'', college:'', interviewType:'', difficulty:'', sort:'newest'})} className="text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300">Reset filters</button>
+        </div>
         {loading ? (
           <div className="flex justify-center py-10">
             <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
           </div>
         ) : experiences.length === 0 ? (
           <div className="text-center py-16 text-gray-500 dark:text-gray-400">
-            <p className="text-xl">No experiences shared yet</p>
-            {user && <p className="mt-2">Be the first to share one!</p>}
+            <p className="text-xl">No stories found</p>
+            {user && <p className="mt-2">Try resetting the filters or share your experience.</p>}
             {!user && <p className="mt-2"><Link to="/login" className="text-indigo-600 hover:underline">Log in</Link> to share yours.</p>}
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="grid gap-5 md:grid-cols-2">
             {experiences.map((exp) => (
-              <div key={exp._id} className="bg-white dark:bg-gray-900 rounded-xl shadow p-6 border border-gray-100 dark:border-gray-800 transition-colors">
+              <div key={exp._id} className="flex min-w-0 flex-col break-words rounded-[26px] border border-slate-200 bg-white p-6 shadow-sm transition hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                 {/* Author info */}
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -226,25 +246,14 @@ const InterviewExperiences = () => {
                     }`}
                     title={user ? 'Upvote' : 'Log in to upvote'}
                   >
-                    ▲ {exp.upvotes?.length || 0}
+                    <ArrowUp size={15}/> {exp.upvotes?.length || 0}
                   </button>
                 </div>
 
-                {/* Company & Role */}
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-xl">🏢</span>
-                  <span className="font-medium text-gray-800 dark:text-white">{exp.company}</span>
-                  <span className="text-gray-400 dark:text-gray-500">•</span>
-                  <span className="text-gray-700 dark:text-gray-300">💼 {exp.role}</span>
-                </div>
-
-                {exp.location && (
-                  <div className="flex items-center gap-2 mb-3 text-gray-500 dark:text-gray-400 text-sm">
-                    <span>📍</span>
-                    <span>{exp.location}</span>
-                  </div>
-                )}
-
+                <Link to={`/experiences/${exp._id}`} className="mb-3 block border-t border-slate-100 pt-4 text-xl font-semibold tracking-tight text-slate-900 hover:text-indigo-600 dark:border-slate-800 dark:text-white">
+                  {exp.role} at {exp.company}
+                </Link>
+                {exp.location && <div className="mb-3 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400"><MapPin size={15}/>{exp.location}</div>}
                 {/* Chips */}
                 <div className="flex flex-wrap gap-2 mb-4">
                   {exp.outcome && (
@@ -253,32 +262,32 @@ const InterviewExperiences = () => {
                       exp.outcome === 'Rejected' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400' :
                       'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
                     }`}>
-                      {exp.outcome === 'Selected' ? '⭐ Selected' : exp.outcome === 'Rejected' ? '❌ Rejected' : exp.outcome}
+                      {exp.outcome === 'Selected' ? 'Selected' : exp.outcome === 'Rejected' ? 'Rejected' : exp.outcome}
                     </span>
                   )}
                   {exp.mode && (
                     <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400">
-                      🎯 {exp.mode}
+                      {exp.mode}
                     </span>
                   )}
                   <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-                    📅 {new Date(exp.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })}
+                    {new Date(exp.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })}
                   </span>
                   <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-                    📖 {exp.reads || 0} Reads
+                    {exp.reads || 0} Reads
                   </span>
                 </div>
 
                 {/* Content preview */}
-                <div className="mt-4">
+                <div className="mt-auto">
                   <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed line-clamp-3">
-                    {exp.content ? 'Rich Text Content' : 'No content'}
+                    {storyPreview(exp.content)}
                   </p>
                   <Link
                     to={`/experiences/${exp._id}`}
                     className="mt-3 text-indigo-600 dark:text-indigo-400 text-sm font-medium hover:underline inline-flex items-center gap-1"
                   >
-                    Read More →
+                    Read experience →
                   </Link>
                 </div>
               </div>
@@ -290,10 +299,10 @@ const InterviewExperiences = () => {
       {/* Share Experience Modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-6 w-full max-w-2xl mx-4 border border-gray-100 dark:border-gray-800 transition-colors max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl p-4 sm:p-7 w-full min-w-0 max-w-5xl mx-2 sm:mx-4 border border-gray-100 dark:border-gray-800 transition-colors max-h-[94dvh] overscroll-contain overflow-y-auto">
             <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-4">Share Your Interview Experience</h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleSubmit} className="grid gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Company *</label>
                   <input type="text" value={formData.company} onChange={(e) => setFormData({ ...formData, company: e.target.value })} required className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white" placeholder="e.g. Amazon" />
@@ -303,7 +312,7 @@ const InterviewExperiences = () => {
                   <input type="text" value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} required className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white" placeholder="e.g. SDE-1" />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Interview Type *</label>
                   <select value={formData.interviewType} onChange={(e) => setFormData({ ...formData, interviewType: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white">
@@ -317,7 +326,7 @@ const InterviewExperiences = () => {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Outcome</label>
                   <select value={formData.outcome} onChange={(e) => setFormData({ ...formData, outcome: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white">
@@ -341,15 +350,15 @@ const InterviewExperiences = () => {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Location</label>
                 <input type="text" value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white" placeholder="e.g. Pune, India" />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Experience Details *</label>
-                <RichTextEditor
+              <div className="lg:col-span-2 min-w-0">
+                <h3 className="mb-2 font-semibold text-slate-900 dark:text-white">Experience Details *</h3>
+                <RichTextEditor template
                   content={formData.content}
-                  onChange={(val) => setFormData({ ...formData, content: val })}
+                  onChange={(val) => setFormData(prev => ({ ...prev, content: val }))}
                   placeholder="Describe the interview process, questions asked, your tips..."
                 />
               </div>
-              <div className="flex justify-end gap-3">
+              <div className="flex justify-end gap-3 lg:col-span-2">
                 <button type="button" onClick={() => setShowForm(false)} className="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-5 py-2 rounded-lg font-medium hover:bg-gray-300 dark:hover:bg-gray-600 transition">Cancel</button>
                 <button type="submit" disabled={submitting} className="bg-indigo-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-50 transition">
                   {submitting ? 'Sharing...' : 'Share'}

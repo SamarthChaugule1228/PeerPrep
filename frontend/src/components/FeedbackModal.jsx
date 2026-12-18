@@ -45,7 +45,7 @@ const FeedbackModal = ({ sessionId, partnerUserId, onClose }) => {
               Session Feedback
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400 text-center mb-6">
-              How was your partner?
+              Share constructive feedback with the candidate. It will appear in their interview history.
             </p>
 
             {error && (

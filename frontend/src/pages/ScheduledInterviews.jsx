@@ -1,7 +1,11 @@
+import PracticeBanner from '../components/PracticeBanner';
+import { CalendarDays } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import ScheduleInterviewModal from '../components/ScheduleInterviewModal';
+import InterviewHistory from '../components/InterviewHistory';
 
 const ScheduledInterviews = () => {
   const { user } = useAuth();
@@ -10,13 +14,15 @@ const ScheduledInterviews = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(null);
+  const [interviewToReschedule, setInterviewToReschedule] = useState(null);
+  const [rescheduleError, setRescheduleError] = useState('');
   const [upcomingNotification, setUpcomingNotification] = useState(null);
   const notificationTimeoutRef = useRef(null);
   const autoJoinTimeoutRef = useRef(null);
 
   useEffect(() => {
     fetchScheduledInterviews();
-    const interval = setInterval(fetchScheduledInterviews, 10000); // Refresh every 10 seconds for better responsiveness
+    const interval = setInterval(() => fetchScheduledInterviews(false), 10000); // Refresh without interrupting the page
     return () => clearInterval(interval);
   }, []);
 
@@ -40,7 +46,7 @@ const ScheduledInterviews = () => {
       }
 
       // If interview time has arrived (within 30 seconds), auto-join
-      if (timeUntilStart <= 30000 && timeUntilStart > -60000 && interview.status === 'matched' && !interview.sessionId) {
+      if (timeUntilStart <= 30000 && timeUntilStart > -60000 && interview.status === 'matched' && interview.sessionId) {
         // Only auto-join if sessionId is available (meaning they're matched)
         if (interview.sessionId) {
           autoJoinInterview(interview);
@@ -100,9 +106,9 @@ const ScheduledInterviews = () => {
     return now >= start && now < end;
   };
 
-  const fetchScheduledInterviews = async () => {
+  const fetchScheduledInterviews = async (showLoading = true) => {
     try {
-      setLoading(true);
+      if (showLoading) setLoading(true);
       const res = await api.get('/matching/scheduled-list');
       setScheduledInterviews(res.data || []);
       setError('');
@@ -125,6 +131,23 @@ const ScheduledInterviews = () => {
     }
   };
 
+  const handleRescheduleInterview = async (schedule) => {
+    if (!interviewToReschedule) return;
+
+    try {
+      const response = await api.patch(`/matching/scheduled/${interviewToReschedule._id}`, schedule);
+      setScheduledInterviews((previous) => previous.map((interview) => (
+        interview._id === interviewToReschedule._id ? response.data.request : interview
+      )));
+      setInterviewToReschedule(null);
+      setRescheduleError('');
+      setError('');
+    } catch (err) {
+      console.error('Failed to reschedule interview:', err);
+      setRescheduleError(err.response?.data?.msg || 'Failed to reschedule interview');
+    }
+  };
+
   const formatDateTime = (date) => {
     return new Date(date).toLocaleString('en-US', {
       weekday: 'short',
@@ -141,7 +164,7 @@ const ScheduledInterviews = () => {
     const start = new Date(startTime);
     const diff = start - now;
 
-    if (diff < 0) return 'Expired';
+    if (diff < 0) return 'Started';
     
     const hours = Math.floor(diff / (1000 * 60 * 60));
     const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
@@ -179,40 +202,32 @@ const ScheduledInterviews = () => {
         );
       default:
         return (
-          <span className={`${baseClasses} bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200`}>
+          <span className={`${baseClasses} bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200`}>
             {status}
           </span>
         );
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-6">
-        <div className="max-w-6xl mx-auto">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-8">Scheduled Interviews</h1>
-          <div className="flex justify-center items-center h-64">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <div className="product-page grid min-h-[60vh] place-items-center" role="status">
+    <p className="text-sm text-indigo-700 dark:text-indigo-300">Loading interviews...</p>
+  </div>;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-6">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Scheduled Interviews</h1>
-          <p className="text-gray-600 dark:text-gray-400">
-            {scheduledInterviews.length} interview{scheduledInterviews.length !== 1 ? 's' : ''} scheduled
-          </p>
-        </div>
-
+    <div className="product-page min-h-screen px-4 py-10">
+      <div className="max-w-6xl mx-auto space-y-6 sm:px-2 lg:px-4">
+        <PracticeBanner icon={CalendarDays}>
+          <p className="page-kicker">YOUR SCHEDULE</p>
+          <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">My interviews</h1>
+          <p className="mt-3 text-slate-600 dark:text-slate-300">{scheduledInterviews.length} scheduled session{scheduledInterviews.length === 1 ? '' : 's'}</p>
+          <div className="mt-5 flex flex-wrap gap-5 text-sm font-semibold">
+            <button className="rounded-xl bg-indigo-600 px-5 py-3 text-white hover:bg-indigo-700" onClick={() => navigate('/find-interview')}>Plan an interview</button>
+            <button className="text-indigo-700 dark:text-indigo-300" onClick={() => navigate('#history')}>View history</button>
+          </div>
+        </PracticeBanner>
         {/* Upcoming Interview Notification */}
         {upcomingNotification && (
-          <div className="mb-6 p-4 bg-gradient-to-r from-amber-100 to-orange-100 dark:from-amber-900 dark:to-orange-900 border-l-4 border-orange-500 rounded-lg shadow-md animate-pulse">
+          <div className="mb-6 p-4 bg-gradient-to-r from-amber-100 to-orange-100 dark:from-amber-900 dark:to-orange-900 border-l-4 border-orange-500 rounded-3xl shadow-sm">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="text-2xl">⏰</div>
@@ -240,7 +255,7 @@ const ScheduledInterviews = () => {
         )}
 
         {scheduledInterviews.length === 0 ? (
-          <div className="bg-white dark:bg-slate-800 rounded-lg shadow-md p-12 text-center">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm p-12 text-center">
             <div className="mb-4">
               <svg
                 className="mx-auto h-16 w-16 text-gray-400"
@@ -262,7 +277,7 @@ const ScheduledInterviews = () => {
             </p>
             <button
               onClick={() => navigate('/dashboard')}
-              className="inline-block px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-medium transition"
+              className="inline-block px-6 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg font-medium transition"
             >
               Schedule an Interview
             </button>
@@ -272,7 +287,7 @@ const ScheduledInterviews = () => {
             {scheduledInterviews.map((interview) => (
               <div
                 key={interview._id}
-                className="bg-white dark:bg-slate-800 rounded-lg shadow-md hover:shadow-lg transition p-6 border-l-4 border-blue-500"
+                className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm hover:shadow-lg transition p-6 border-l-4 border-blue-500"
               >
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {/* Main Info */}
@@ -314,7 +329,7 @@ const ScheduledInterviews = () => {
                         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                           <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v3.586L7.707 9.293a1 1 0 00-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 10.586V7z" clipRule="evenodd" />
                         </svg>
-                        <span><strong>Duration:</strong> {new Date(interview.scheduledEndTime).getHours() - new Date(interview.scheduledStartTime).getHours()}h</span>
+                        <span><strong>Duration:</strong> {Math.round((new Date(interview.scheduledEndTime) - new Date(interview.scheduledStartTime)) / 60000)} min</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -329,7 +344,7 @@ const ScheduledInterviews = () => {
                   <div className="md:col-span-1">
                     <div className="bg-gray-50 dark:bg-slate-700 rounded-lg p-4 mb-4">
                       <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">Time Remaining</p>
-                      <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                      <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
                         {getTimeRemaining(interview.scheduledStartTime)}
                       </p>
                     </div>
@@ -349,7 +364,7 @@ const ScheduledInterviews = () => {
                           {(isInterviewStarting(interview.scheduledStartTime) || isInterviewInProgress(interview.scheduledStartTime, interview.scheduledEndTime)) && (
                             <button
                               onClick={() => handleJoinInterview(interview)}
-                              className="w-full px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg font-medium transition text-sm animate-pulse"
+                              className="w-full px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg font-medium transition text-sm"
                             >
                               🚀 Join Interview
                             </button>
@@ -358,12 +373,20 @@ const ScheduledInterviews = () => {
                       )}
 
                       {interview.status === 'waiting' && (
-                        <button
-                          onClick={() => setConfirmCancel(interview._id)}
-                          className="w-full px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 dark:text-red-300 dark:bg-red-900 dark:hover:bg-red-800 rounded-lg font-medium transition text-sm"
-                        >
-                          Cancel Interview
-                        </button>
+                        <>
+                          <button
+                            onClick={() => { setRescheduleError(''); setInterviewToReschedule(interview); }}
+                            className="w-full px-4 py-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 dark:text-indigo-300 dark:bg-indigo-900 dark:hover:bg-indigo-800 rounded-lg font-medium transition text-sm"
+                          >
+                            Reschedule
+                          </button>
+                          <button
+                            onClick={() => setConfirmCancel(interview._id)}
+                            className="w-full px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 dark:text-red-300 dark:bg-red-900 dark:hover:bg-red-800 rounded-lg font-medium transition text-sm"
+                          >
+                            Cancel Interview
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -372,6 +395,7 @@ const ScheduledInterviews = () => {
             ))}
           </div>
         )}
+        <InterviewHistory />
       </div>
 
       {/* Confirmation Modal */}
@@ -398,6 +422,15 @@ const ScheduledInterviews = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {interviewToReschedule && (
+        <ScheduleInterviewModal
+          initialInterview={interviewToReschedule}
+          serverError={rescheduleError}
+          onSchedule={handleRescheduleInterview}
+          onClose={() => setInterviewToReschedule(null)}
+        />
       )}
     </div>
   );

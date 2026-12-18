@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 const popularColleges = [
@@ -10,7 +9,8 @@ const popularColleges = [
 ];
 
 const ProfileForm = () => {
-  const { user } = useAuth();
+  const { user, updateProfile } = useAuth();
+  const [customCollege, setCustomCollege] = useState(Boolean(user?.college && !popularColleges.includes(user.college)));
   const [form, setForm] = useState({
     college: user?.college || '',
     degree: user?.degree || '',
@@ -28,8 +28,10 @@ const ProfileForm = () => {
   const handleCollegeSelect = (e) => {
     const value = e.target.value;
     if (value === 'Other') {
+      setCustomCollege(true);
       setForm({ ...form, college: '' });
     } else {
+      setCustomCollege(false);
       setForm({ ...form, college: value });
     }
   };
@@ -38,7 +40,7 @@ const ProfileForm = () => {
     e.preventDefault();
     setSaving(true);
     try {
-      await api.put('/auth/profile', {
+      await updateProfile({
         ...form,
         graduationYear: form.graduationYear ? Number(form.graduationYear) : null
       });
@@ -68,7 +70,7 @@ const ProfileForm = () => {
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">College</label>
             <select
-              value={popularColleges.includes(form.college) ? form.college : 'Other'}
+              value={customCollege ? 'Other' : form.college}
               onChange={handleCollegeSelect}
               className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
@@ -77,7 +79,7 @@ const ProfileForm = () => {
               ))}
             </select>
           </div>
-          {(!popularColleges.includes(form.college) || form.college === '') && (
+          {customCollege && (
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">College name</label>
               <input

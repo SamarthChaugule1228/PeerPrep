@@ -1,198 +1,69 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Menu, X, LogOut, Settings, User, Bell, Moon, SunMedium } from 'lucide-react';
+import React, { useEffect, useState, useRef } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowUpRight, ChevronDown, LogOut, Search, CalendarDays, BriefcaseBusiness, Menu, Moon, Settings, Sun, UserRound, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { ASSETS } from '../config/assets';
 
 const Header = () => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const dialog = useRef(null);
+  const [query, setQuery] = useState('');
+  const openSearch = () => {
+    setAccountOpen(false);
+    setMenuOpen(false);
+    setQuery('');
+    dialog.current?.showModal();
+    dialog.current?.querySelector('input')?.focus();
+  };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const { user, logout, isAuthenticated } = useAuth();
   const { darkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-    setMobileMenuOpen(false);
-  };
-
-  const navLinks = isAuthenticated
-    ? [
-        { name: 'Dashboard', href: '/dashboard' },
-        { name: 'Practice Interview', href: '/find-interview' },
-        { name: 'My Interviews', href: '/my-interviews' },
-        { name: 'Experiences', href: '/experiences' },
-        { name: 'Feedback', href: '/feedback' },
-      ]
-    : [
-        { name: 'Home', href: '/' },
-        { name: 'Features', href: '/#features' },
-        { name: 'How It Works', href: '/#how-it-works' },
-      ];
-
-  return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-gray-900/80 to-transparent backdrop-blur-md border-b border-white/10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 sm:h-20">
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 hover:opacity-80 transition">
-            <img
-              src={ASSETS.logos.icon}
-              alt="PeerPrep"
-              className="h-10 w-10 sm:h-12 sm:w-12 rounded-lg"
-            />
-            <span className="hidden sm:inline font-bold text-xl text-white">
-              PeerPrep
-            </span>
-          </Link>
-
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex flex-wrap items-center justify-center gap-6 lg:gap-8">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                to={link.href}
-                className={`text-sm lg:text-base font-medium transition-colors ${
-                  location.pathname === link.href
-                    ? 'text-purple-400'
-                    : 'text-gray-300 hover:text-white'
-                }`}
-              >
-                {link.name}
-              </Link>
-            ))}
-          </nav>
-
-          {/* Right Section */}
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors border border-white/10"
-              aria-label="Toggle dark mode"
-              title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            >
-              {darkMode ? <SunMedium size={18} className="text-yellow-300" /> : <Moon size={18} className="text-white" />}
-            </button>
-
-            {isAuthenticated ? (
-              <div className="flex items-center gap-3 sm:gap-4">
-                <button
-                  type="button"
-                  className="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors border border-white/10"
-                  aria-label="Notifications"
-                >
-                  <Bell size={20} className="text-white" />
-                </button>
-
-                <div className="group relative">
-                  <button className="flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg hover:bg-white/10 transition">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500 flex items-center justify-center text-white text-sm font-semibold">
-                      {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-                    </div>
-                    <span className="hidden sm:inline text-sm font-medium text-white">
-                      {user?.name?.split(' ')[0]}
-                    </span>
-                  </button>
-
-                  <div className="absolute right-0 top-full mt-2 w-48 bg-gray-800 rounded-lg shadow-lg border border-gray-700 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
-                    <Link
-                      to="/profile"
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/10"
-                    >
-                      <User size={16} />
-                      View Profile
-                    </Link>
-                    <Link
-                      to="/settings"
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/10"
-                    >
-                      <Settings size={16} />
-                      Settings
-                    </Link>
-                    <button
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                    >
-                      <LogOut size={16} />
-                      Logout
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="hidden sm:flex items-center gap-3">
-                <Link
-                  to="/login"
-                  className="px-4 py-2 text-sm font-medium text-white hover:text-purple-400 transition"
-                >
-                  Login
-                </Link>
-                <Link
-                  to="/register"
-                  className="px-4 py-2 text-sm font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/50 transition"
-                >
-                  Get Started
-                </Link>
-              </div>
-            )}
-
-            {/* Mobile Menu Button */}
-            <button
-              className="md:hidden p-2 hover:bg-white/10 rounded-lg transition"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            >
-              {mobileMenuOpen ? (
-                <X size={24} className="text-white" />
-              ) : (
-                <Menu size={24} className="text-white" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Navigation */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-white/10 py-4 space-y-3">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                to={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`block px-4 py-2 rounded-lg transition ${
-                  location.pathname === link.href
-                    ? 'bg-purple-500/20 text-purple-300'
-                    : 'text-gray-300 hover:bg-white/10'
-                }`}
-              >
-                {link.name}
-              </Link>
-            ))}
-            {!isAuthenticated && (
-              <div className="flex gap-2 px-4 pt-2">
-                <Link
-                  to="/login"
-                  className="flex-1 px-4 py-2 text-sm font-medium text-white border border-white/20 rounded-lg hover:bg-white/10"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Login
-                </Link>
-                <Link
-                  to="/register"
-                  className="flex-1 px-4 py-2 text-sm font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Sign Up
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
+  useEffect(() => { setMenuOpen(false); setAccountOpen(false); }, [location.pathname, location.hash]);
+  useEffect(() => {
+    const close = (event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openSearch(); }
+      if (event.key === 'Escape') { setMenuOpen(false); setAccountOpen(false); } };
+    const closeOutside = (event) => { if (!event.target.closest('.account-menu')) setAccountOpen(false); };
+    window.addEventListener('keydown', close);
+    document.addEventListener('pointerdown', closeOutside);
+    return () => { window.removeEventListener('keydown', close); document.removeEventListener('pointerdown', closeOutside); };
+  }, []);
+  const links = isAuthenticated
+    ? [{ label: 'Overview', to: '/dashboard' }, { label: 'Practice', to: '/find-interview' }, { label: 'AI interview', to: '/ai-interview' }, { label: 'My interviews', to: '/my-interviews' }, { label: 'Experiences', to: '/experiences' }, { label: 'Feedback', to: '/feedback' }]
+    : [{ label: 'The platform', to: '/#features' }, { label: 'How it works', to: '/#how-it-works' }, { label: 'Experiences', to: '/experiences' }];
+  const shortcuts = [...links, ...(isAuthenticated ? [
+    { label: 'Edit education', to: '/profile#education' },
+    { label: 'Interviewer details', to: '/profile#professional' },
+    { label: 'Interview history', to: '/my-interviews#history' },
+    { label: 'Settings', to: '/settings' },
+  ] : [{ label: 'Sign in', to: '/login' }, { label: 'Create account', to: '/register' }])];
+  const results = shortcuts.filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()));
+  const signOut = () => { logout(); setMenuOpen(false); setAccountOpen(false); navigate('/login'); };
+  return <header className="site-header">
+    <div className="site-header__inner">
+      <Link to={isAuthenticated ? '/dashboard' : '/'} className="brand" aria-label="PeerPrep home"><span className="brand__mark"><span>p</span><span>p</span></span><span>peerprep<span className="brand__dot">.</span></span></Link>
+      <nav className="site-nav" aria-label="Main navigation">{links.map(link => <NavLink key={link.to} to={link.to} end={link.to === '/dashboard'} className={({ isActive }) => `site-nav__link ${isActive && !link.to.includes('#') ? 'is-active' : ''}`}>{link.label}</NavLink>)}</nav>
+      <div className="site-header__actions">
+        <button type="button" onClick={openSearch} className="icon-button" aria-label="Search pages" title="Search pages (Ctrl or Command + K)"><Search size={18}/></button>
+        <button type="button" onClick={toggleTheme} className="icon-button" aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'} title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
+        {isAuthenticated ? <div className="account-menu"><button type="button" onClick={() => { setMenuOpen(false); setAccountOpen(!accountOpen); }} className="account-trigger" aria-expanded={accountOpen} aria-haspopup="menu"><span className="account-avatar">{user?.name?.charAt(0)?.toUpperCase() || 'U'}</span><span className="account-name">{user?.name?.split(' ')[0]}</span><ChevronDown size={15} /></button>{accountOpen && <div className="account-popover" role="menu"><div className="account-popover__intro"><strong>{user?.name}</strong><span>{user?.email}</span></div><Link role="menuitem" to="/profile"><UserRound size={16} /> Profile</Link><Link role="menuitem" to="/profile#professional"><BriefcaseBusiness size={16}/> Interviewer details</Link><Link role="menuitem" to="/my-interviews#history"><CalendarDays size={16}/> Interview history</Link><Link role="menuitem" to="/settings"><Settings size={16} /> Settings</Link><button role="menuitem" onClick={signOut}><LogOut size={16} /> Sign out</button></div>}</div> : <div className="header-auth"><Link to="/login" className="header-login">Sign in</Link><Link to="/register" className="button button--dark button--small">Get started <ArrowUpRight size={15} /></Link></div>}
+        <button type="button" className="mobile-toggle icon-button" onClick={() => { setAccountOpen(false); setMenuOpen(!menuOpen); }} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen}>{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
       </div>
-    </header>
-  );
+    </div>
+    {menuOpen && <nav className="mobile-nav" aria-label="Mobile navigation">{links.map(link => <Link key={link.to} to={link.to} onClick={() => setMenuOpen(false)}>{link.label}<ArrowUpRight size={15} /></Link>)}{isAuthenticated ? <><Link to="/profile" onClick={() => setMenuOpen(false)}>Profile <UserRound size={15} /></Link><Link to="/settings" onClick={() => setMenuOpen(false)}>Settings <Settings size={15}/></Link><button onClick={signOut}>Sign out <LogOut size={15} /></button></> : <div className="mobile-nav__auth"><Link to="/login" onClick={() => setMenuOpen(false)}>Sign in</Link><Link to="/register" onClick={() => setMenuOpen(false)}>Get started</Link></div>}</nav>}
+    <dialog ref={dialog} className="jump-dialog" aria-label="Search pages" onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
+      <div className="p-3">
+        <div className="mb-2 flex items-center gap-3 border-b border-slate-200 px-3 pb-3 dark:border-slate-700">
+          <Search size={19}/>
+          <input type="search" aria-label="Find a page" className="min-w-0 flex-1 bg-transparent py-2" value={query} placeholder="Find a page..." onChange={e => setQuery(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && results.length) { dialog.current.close(); navigate(results[0].to); } }}/>
+          <button onClick={() => dialog.current.close()} aria-label="Close search" className="icon-button"><X size={17}/></button>
+        </div>
+        {results.map(item => <Link key={item.to} to={item.to} onClick={() => dialog.current.close()} className="flex items-center justify-between rounded-xl px-4 py-3 text-sm font-medium hover:bg-indigo-50 dark:hover:bg-indigo-950">{item.label}<ArrowUpRight size={16}/></Link>)}
+        {!results.length && <p className="p-4 text-sm">No pages found. Try a shorter search.</p>}
+      </div>
+    </dialog>
+  </header>;
 };
-
 export default Header;
