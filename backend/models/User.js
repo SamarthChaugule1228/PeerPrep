@@ -49,6 +49,11 @@ const userSchema = new mongoose.Schema({
   branch: { type: String, default: '' },
   year: { type: String, enum: ['TE', 'BE', 'Other', ''], default: '' },
   graduationYear: { type: Number, default: null },
+  interviewerProfile: {
+    company: { type: String, trim: true, maxlength: 120, default: '' },
+    designation: { type: String, trim: true, maxlength: 120, default: '' },
+    yearsExperience: { type: Number, min: 0, max: 70, default: null }
+  },
   preferences: {
     type: preferencesSchema,
     default: () => ({})

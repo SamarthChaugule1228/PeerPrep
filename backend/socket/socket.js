@@ -5,6 +5,9 @@ const Session = require('../models/Session');
 const MatchingRequest = require('../models/MatchingRequest');
 const MatchingService = require('../services/MatchingService');
 const EmailService = require('../services/EmailService');
+const Feedback = require('../models/Feedback');
+const Question = require('../models/Question');
+const { canInterview } = require('../services/interviewerEligibility');
 
 let io;
 const waitingQueue = [];
@@ -34,6 +37,7 @@ const initSocket = (server) => {
   });
 
   io.on('connection', (socket) => {
+    socket.join(`user:${socket.user._id}`);
     console.log(`\n✓ User ${socket.user.name} (${socket.user._id}) connected`);
     console.log(`  Socket ID: ${socket.id}`);
     userSockets[socket.user._id] = socket.id;
@@ -45,6 +49,8 @@ const initSocket = (server) => {
      */
     socket.on('instant-interview-start', async (preferences) => {
       try {
+        if (!['candidate', 'interviewer'].includes(preferences?.rolePreference || 'candidate')) return socket.emit('error', { msg: 'Invalid role' });
+        if (preferences?.rolePreference === 'interviewer' && !canInterview(await User.findById(socket.user._id))) return socket.emit('error', { msg: 'Add your company, designation and years of experience before interviewing.' });
         console.log(`\n=== INSTANT INTERVIEW START ===`);
         console.log(`User ${socket.user.name} (${socket.user._id}) started instant interview`);
         console.log(`Preferences:`, preferences);
@@ -193,6 +199,8 @@ const initSocket = (server) => {
      */
     socket.on('scheduled-interview-start', async (preferences) => {
       try {
+        if (!['candidate', 'interviewer'].includes(preferences?.rolePreference || 'candidate')) return socket.emit('error', { msg: 'Invalid role' });
+        if (preferences?.rolePreference === 'interviewer' && !canInterview(await User.findById(socket.user._id))) return socket.emit('error', { msg: 'Add your company, designation and years of experience before interviewing.' });
         console.log(`\n=== SCHEDULED INTERVIEW START ===`);
         console.log(`User ${socket.user.name} (${socket.user._id}) scheduled interview`);
         
@@ -327,23 +335,11 @@ const initSocket = (server) => {
         if (matchingRequest.type === 'instant') {
           result = await MatchingService.matchInstantInterview(requestId);
         } else if (matchingRequest.type === 'scheduled') {
-          const now = new Date();
-          if (now >= matchingRequest.fallbackEligibleAt) {
-            result = await MatchingService.applyScheduledFallback(requestId);
-            if (result.success) {
-              result.matched = true;
-              result.matchType = 'peer';
-            }
-          } else {
-            const interviewerMatch = await MatchingService.findInterviewerMatch(matchingRequest);
-            if (interviewerMatch) {
-              result = await MatchingService.matchRequests(requestId, interviewerMatch._id, 'interviewer');
-              result.matched = true;
-              result.matchType = 'interviewer';
-            } else {
-              result = { matched: false };
-            }
-          }
+          const interviewerMatch = await MatchingService.findInterviewerMatch(matchingRequest);
+          if (interviewerMatch) {
+            const match = await MatchingService.matchRequests(requestId, interviewerMatch._id, 'interviewer');
+            result = match.error ? match : { matched: true, matchType: 'interviewer', result: match };
+          } else result = { matched: false };
         }
 
         if (result.matched) {
@@ -388,16 +384,17 @@ const initSocket = (server) => {
 
     // ---------- FEATURE 1: OLD MATCHING (BACKWARD COMPATIBILITY) ----------
     socket.on('find-peer', async (preferences) => {
-      if (preferences) {
-        socket.user.preferences = preferences;
-        await socket.user.save();
-      }
+      try {
+      if (!preferences || typeof preferences !== 'object') return socket.emit('error', { msg: 'Select your interview preferences.' });
+      if (!['candidate', 'interviewer'].includes(preferences?.rolePreference || 'candidate')) return socket.emit('error', { msg: 'Invalid role' });
+      if (preferences?.rolePreference === 'interviewer' && !canInterview(await User.findById(socket.user._id))) return socket.emit('error', { msg: 'Add your company, designation and years of experience before interviewing.' });
+      const updatedUser = await User.findByIdAndUpdate(socket.user._id, { preferences }, { new: true, runValidators: true });
 
       const userEntry = {
         socketId: socket.id,
         userId: socket.user._id,
         name: socket.user.name,
-        preferences: socket.user.preferences
+        preferences: updatedUser.preferences
       };
 
       const existingIndex = waitingQueue.findIndex(q => q.userId.equals(socket.user._id));
@@ -408,8 +405,14 @@ const initSocket = (server) => {
 
       const match = findMatch(socket.user._id);
       if (match) {
-        waitingQueue.splice(waitingQueue.findIndex(q => q.userId.equals(match.user1.userId)), 1);
-        waitingQueue.splice(waitingQueue.findIndex(q => q.userId.equals(match.user2.userId)), 1);
+        removeFromQueue(match.user1.userId);
+        removeFromQueue(match.user2.userId);
+        const interviewer = match.user1.preferences?.rolePreference === 'interviewer' ? match.user1 : match.user2;
+        if (!canInterview(await User.findById(interviewer.userId)) || !io.sockets.sockets.has(match.user1.socketId) || !io.sockets.sockets.has(match.user2.socketId)) {
+          io.to(match.user1.socketId).emit('error', { msg: 'Match unavailable. Please search again.' });
+          io.to(match.user2.socketId).emit('error', { msg: 'Match unavailable. Please check your interviewer profile and search again.' });
+          return;
+        }
 
         try {
           const user1Role = match.user1.preferences?.rolePreference === 'candidate' ? 'candidate' : 'interviewer';
@@ -420,7 +423,10 @@ const initSocket = (server) => {
               { user: match.user1.userId, socketId: match.user1.socketId, role: user1Role },
               { user: match.user2.userId, socketId: match.user2.socketId, role: user2Role }
             ],
-            matchType: 'interviewer'
+            matchType: 'interviewer',
+            language: match.user1.preferences.preferredLanguage,
+            interviewType: match.user1.preferences.interviewType,
+            difficulty: match.user1.preferences.difficulty
           });
 
           const partner1 = getPartnerDetails(match.user2, match.user1.preferences.identityPreference);
@@ -444,7 +450,13 @@ const initSocket = (server) => {
           console.log(`Matched: ${match.user1.name} (${user1Role}) ↔ ${match.user2.name} (${user2Role})`);
         } catch (err) {
           console.error('Session error:', err);
+          io.to(match.user1.socketId).emit('error', { msg: 'Could not create the interview. Please search again.' });
+          io.to(match.user2.socketId).emit('error', { msg: 'Could not create the interview. Please search again.' });
         }
+      }
+      } catch (err) {
+        console.error('Error joining matching queue:', err);
+        socket.emit('error', { msg: 'Unable to start matching. Check your preferences and try again.' });
       }
     });
 
@@ -454,95 +466,119 @@ const initSocket = (server) => {
 
     // ---------- FEATURE 2: INTERVIEW ROOM COLLABORATION ----------
     socket.on('join-room', async (sessionId) => {
-      socket.join(sessionId);
-      socket.data.activeSessionId = sessionId;
-      console.log(`${socket.user.name} joined room ${sessionId}`);
-
       try {
-        const session = await Session.findById(sessionId);
-        if (!session) return;
+        const session = await Session.findOne({ _id: sessionId, 'participants.user': socket.user._id });
+        if (!session) { socket.emit('room-error', 'Interview room not found or access denied'); return; }
+        const participant = session.participants.find(p => p.user.equals(socket.user._id));
+        if (!participant || session.aiQuestion) { socket.emit('room-error', 'Interview room not found or access denied'); return; }
+        if (socket.data.activeSessionId) socket.leave(socket.data.activeSessionId);
+        socket.join(sessionId);
+        socket.data.activeSessionId = sessionId;
+        socket.data.activeRole = participant.role;
+        console.log(`${socket.user.name} joined room ${sessionId}`);
         socket.emit('session-data', {
           question: session.question,
-          code: session.code,
+          questionId: session.questionId,
+          role: participant.role,
+          feedbackSubmitted: participant.role === 'interviewer' ? Boolean(await Feedback.exists({ session: session._id, fromUser: socket.user._id })) : false,
+          code: participant.role === 'candidate' ? session.code : undefined,
           language: session.language,
-          notes: session.notes,
+          notes: participant.role === 'candidate' ? session.privateNotes?.get(String(socket.user._id)) || '' : undefined,
           timerDuration: session.timerDuration,
           timerEnd: session.timerEnd,
           status: session.status,
           matchType: session.matchType
         });
+        socket.to(sessionId).emit('room-peer-joined');
       } catch (err) {
         console.error(err);
       }
     });
 
     socket.on('code-change', async ({ sessionId, code }) => {
-      socket.to(sessionId).emit('code-update', code);
-      await Session.findByIdAndUpdate(sessionId, { code });
+      if (socket.data.activeSessionId !== sessionId || socket.data.activeRole !== 'candidate' || typeof code !== 'string' || code.length > 50000) return;
+      await Session.updateOne({ _id: sessionId, status: 'active' }, { code });
     });
 
     socket.on('language-change', async ({ sessionId, language }) => {
-      socket.to(sessionId).emit('language-update', language);
-      await Session.findByIdAndUpdate(sessionId, { language });
+      if (socket.data.activeSessionId !== sessionId || socket.data.activeRole !== 'candidate' || !['python', 'java', 'cpp', 'javascript'].includes(language)) return;
+      await Session.updateOne({ _id: sessionId, status: 'active' }, { language });
     });
 
     socket.on('question-change', async ({ sessionId, question }) => {
-      socket.to(sessionId).emit('question-update', question);
-      await Session.findByIdAndUpdate(sessionId, { question });
+      if (socket.data.activeSessionId !== sessionId || socket.data.activeRole !== 'interviewer' || typeof question !== 'string' || !question.trim() || question.length > 20000) return;
+      const result = await Session.updateOne({ _id: sessionId, status: 'active' }, { $set: { question: question.trim(), questionId: null } });
+      if (result.modifiedCount) io.to(sessionId).emit('question-update', { question: question.trim(), questionId: null });
+    });
+
+    socket.on('question-select', async ({ sessionId, questionId }) => {
+      try {
+        if (socket.data.activeSessionId !== sessionId || socket.data.activeRole !== 'interviewer') return;
+        const selected = await Question.findOne({ _id: questionId, published: true }).select('statement');
+        if (!selected) return socket.emit('room-error', 'Question not found.');
+        const result = await Session.updateOne({ _id: sessionId, status: 'active' }, { $set: { question: selected.statement, questionId: selected._id } });
+        if (result.modifiedCount) io.to(sessionId).emit('question-update', { question: selected.statement, questionId: selected._id });
+      } catch (_) { socket.emit('room-error', 'Unable to send this question.'); }
     });
 
     socket.on('notes-change', async ({ sessionId, notes }) => {
-      socket.to(sessionId).emit('notes-update', notes);
-      await Session.findByIdAndUpdate(sessionId, { notes });
+      if (socket.data.activeSessionId !== sessionId || socket.data.activeRole !== 'candidate' || typeof notes !== 'string' || notes.length > 20000) return;
+      await Session.updateOne({ _id: sessionId, status: 'active' }, { $set: { [`privateNotes.${socket.user._id}`]: notes } });
     });
 
     socket.on('timer-start', async ({ sessionId, duration }) => {
+      if (socket.data.activeSessionId !== sessionId || socket.data.activeRole !== 'interviewer' || !Number.isFinite(duration) || duration <= 0 || duration > 14400) return;
       const timerEnd = new Date(Date.now() + duration * 1000);
-      io.to(sessionId).emit('timer-update', { timerEnd });
-      await Session.findByIdAndUpdate(sessionId, { timerEnd, timerDuration: duration });
+      const result = await Session.updateOne({ _id: sessionId, status: 'active' }, { timerEnd, timerDuration: duration });
+      if (result.matchedCount) io.to(sessionId).emit('timer-update', { timerEnd });
     });
 
     socket.on('timer-stop', async ({ sessionId }) => {
-      io.to(sessionId).emit('timer-update', { timerEnd: null });
-      await Session.findByIdAndUpdate(sessionId, { timerEnd: null });
+      if (socket.data.activeSessionId !== sessionId || socket.data.activeRole !== 'interviewer') return;
+      const result = await Session.updateOne({ _id: sessionId, status: 'active' }, { timerEnd: null });
+      if (result.matchedCount) io.to(sessionId).emit('timer-update', { timerEnd: null });
     });
 
     socket.on('end-interview', async ({ sessionId }) => {
-      console.log(`\nEnd interview: ${sessionId}`);
+      if (socket.data.activeSessionId !== sessionId) return;
+      const session = await Session.findOneAndUpdate({ _id: sessionId, status: 'active' }, { status: 'ended', endedAt: new Date(), timerEnd: null }, { new: true });
+      if (!session) return;
       io.to(sessionId).emit('interview-ended');
-      io.to(sessionId).emit('show-feedback');
-      await Session.findByIdAndUpdate(sessionId, { status: 'ended' });
-      
-      // Clear matching data when interview ends
-      if (socket.data.activeSessionId === sessionId) {
-        socket.data.activeSessionId = null;
-        socket.data.matchingRequestId = null;
-      }
-      socket.leave(sessionId);
+      const interviewer = session.participants.find(p => p.role === 'interviewer');
+      if (interviewer) io.to(`user:${interviewer.user}`).emit('show-feedback', { sessionId });
     });
 
     socket.on('leave-room', async ({ sessionId }) => {
       const roomId = sessionId || socket.data.activeSessionId;
+      if (!roomId || socket.data.activeSessionId !== roomId) return;
       if (roomId) {
+        const session = await Session.findOneAndUpdate({ _id: roomId, status: 'active' }, { status: 'ended', endedAt: new Date(), timerEnd: null }, { new: true });
+        if (session) {
+          io.to(roomId).emit('interview-ended');
+          const interviewer = session.participants.find(p => p.role === 'interviewer');
+          if (interviewer) io.to(`user:${interviewer.user}`).emit('show-feedback', { sessionId: roomId });
+        }
         socket.leave(roomId);
-        socket.to(roomId).emit('partner-left');
-        await Session.findByIdAndUpdate(roomId, { status: 'ended' });
       }
       socket.data.activeSessionId = null;
+      socket.data.activeRole = null;
       socket.data.matchingRequestId = null;
       console.log(`${socket.user.name} left room ${roomId || 'unknown'}`);
     });
 
     // ---------- FEATURE 3: WEBRTC SIGNALLING ----------
     socket.on('offer', ({ sessionId, offer }) => {
+      if (socket.data.activeSessionId !== sessionId) return;
       socket.to(sessionId).emit('offer', offer);
     });
 
     socket.on('answer', ({ sessionId, answer }) => {
+      if (socket.data.activeSessionId !== sessionId) return;
       socket.to(sessionId).emit('answer', answer);
     });
 
     socket.on('ice-candidate', ({ sessionId, candidate }) => {
+      if (socket.data.activeSessionId !== sessionId) return;
       socket.to(sessionId).emit('ice-candidate', candidate);
     });
 
@@ -574,8 +610,7 @@ const initSocket = (server) => {
       
       const roomId = socket.data.activeSessionId;
       if (roomId) {
-        socket.to(roomId).emit('partner-left');
-        await Session.findByIdAndUpdate(roomId, { status: 'ended' });
+        socket.to(roomId).emit('partner-disconnected');
       }
       delete userSockets[socket.user._id];
       console.log(`  Active sockets: ${Object.keys(userSockets).length}`);
@@ -695,6 +730,7 @@ function findMatch(currentUserId) {
 
     const otherRole = other.preferences?.rolePreference || 'candidate';
     if (currentRole === otherRole) continue;
+    if (current.preferences?.interviewType !== other.preferences?.interviewType || current.preferences?.difficulty !== other.preferences?.difficulty || current.preferences?.preferredLanguage !== other.preferences?.preferredLanguage) continue;
 
     return { user1: current, user2: other };
   }

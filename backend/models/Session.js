@@ -9,12 +9,17 @@ const sessionSchema = new mongoose.Schema({
     }
   ],
   question: { type: String, default: '' },
+  questionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', default: null },
   code: { type: String, default: '' },
   language: { type: String, default: 'python' },
   notes: { type: String, default: '' },
+  privateNotes: { type: Map, of: String, default: {} },
   timerDuration: { type: Number, default: 2700 }, // 45 minutes in seconds
   timerEnd: { type: Date, default: null },
   status: { type: String, enum: ['active', 'ended'], default: 'active' },
+  endedAt: Date,
+  aiQuestion: { type: mongoose.Schema.Types.ObjectId, ref: 'Question' },
+  aiDeadline: Date,
   
   // Match type tracking
   matchType: { type: String, enum: ['interviewer', 'peer'], default: 'interviewer' }, // interviewer = candidate+interviewer, peer = candidate+candidate

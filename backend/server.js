@@ -29,6 +29,8 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/feedback', require('./routes/feedback'));
 app.use('/api/experiences', require('./routes/experiences'));
 app.use('/api/matching', require('./routes/matching'));
+app.use('/api/executions', require('./routes/executions'));
+app.use('/api/ai-interviews', require('./routes/aiInterviews'));
 
 const server = http.createServer(app);
 
@@ -41,6 +43,7 @@ try {
 
 // Initialize background jobs for matching
 initializeMatchingJobs();
+require('./services/Judge0Service').startWorker();
 
 /**
  * Initialize background jobs for matching
@@ -53,28 +56,22 @@ function initializeMatchingJobs() {
     try {
       const now = new Date();
       
-      // Find all scheduled requests that are waiting and have reached fallback eligibility
+      // Match scheduled requests only with a compatible opposite-role request.
       const fallbackRequests = await MatchingRequest.find({
         type: 'scheduled',
         status: 'waiting',
-        fallbackEligibleAt: { $lte: now },
-        fallbackAppliedAt: { $exists: false }
+        scheduledStartTime: { $gt: now }
       });
 
       for (const request of fallbackRequests) {
         console.log(`Checking fallback for scheduled request ${request._id}`);
-        const result = await MatchingService.applyScheduledFallback(request._id);
-        if (result.success) {
-          console.log(`Successfully applied fallback for request ${request._id}`);
-          // Notify users via Socket.IO
-          const { getIO } = require('./socket/socket');
-          const io = getIO();
-          io.emit('scheduled-fallback-applied', {
-            requestId: request._id,
-            message: 'Interviewer unavailable. You have been connected with another candidate for peer practice.'
-          });
-        } else if (result.error) {
-          console.log(`Fallback check result: ${result.error}`);
+        const partner = await MatchingService.findInterviewerMatch(request);
+        if (partner) {
+          const result = await MatchingService.matchRequests(request._id, partner._id);
+          if (!result.error) {
+            const { getIO } = require('./socket/socket');
+            for (const matched of [result.request1, result.request2]) getIO().to(`user:${matched.userId}`).emit('scheduled-interview-updated', { requestId: matched._id });
+          }
         }
       }
     } catch (err) {
